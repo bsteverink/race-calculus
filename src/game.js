@@ -101,6 +101,9 @@ export async function startGame() {
   const particles = [];
   const clock = new THREE.Clock();
   let sirenTick = 0;
+  let mathCloseTimer = 0;
+
+  if (navigator.maxTouchPoints > 0) document.body.classList.add("touch-device");
 
   const state = {
     mode: "menu",
@@ -327,13 +330,37 @@ export async function startGame() {
   }
 
   function closeMathSoon(delay) {
-    setTimeout(() => {
+    clearTimeout(mathCloseTimer);
+    mathCloseTimer = setTimeout(() => {
       hide(ui.math);
       show(ui.hud);
       state.mathIn = MATH_EVERY;
       state.mathLocked = false;
       state.mode = "playing";
     }, delay);
+  }
+
+  function openGarage() {
+    clearTimeout(mathCloseTimer);
+    keys.clear();
+    audio.setEngine(0, selected.maxSpeed, false);
+    hideAllScreens();
+    hide(ui.hud);
+    hide(ui.bomb);
+    hide(ui.policeAlert);
+    clearTraffic();
+    clearPolice();
+    clearDebris();
+    playerMesh.position.set(0, 0, 0);
+    playerMesh.rotation.set(0, 0, 0);
+    playerMesh.scale.set(1, 1, 1);
+    ui.crash.classList.remove("crash-live");
+    document.getElementById("btn-retry").classList.remove("hidden");
+    renderGarage();
+    show(ui.garage);
+    state.mode = "garage";
+    state.mathLocked = false;
+    state.shake = 0;
   }
 
   function openMath() {
@@ -430,12 +457,13 @@ export async function startGame() {
   });
 
   document.getElementById("btn-next").addEventListener("click", () => {
-    hideAllScreens();
     if (progress.unlocked > selected.order) setPlayerCar(CARS[selected.order]);
-    renderGarage();
-    show(ui.garage);
-    state.mode = "garage";
+    openGarage();
   });
+
+  document.getElementById("btn-garage").addEventListener("click", openGarage);
+  document.getElementById("btn-math-garage").addEventListener("click", openGarage);
+  document.getElementById("btn-crash-garage").addEventListener("click", openGarage);
 
   document.getElementById("math-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -461,6 +489,9 @@ export async function startGame() {
 
   window.addEventListener("keydown", (event) => {
     keys.add(event.key.toLowerCase());
+    if (event.key === "Escape" && ["playing", "math", "crashing", "clear"].includes(state.mode)) {
+      openGarage();
+    }
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) {
       event.preventDefault();
     }
@@ -470,16 +501,33 @@ export async function startGame() {
   document.querySelectorAll("#touch button").forEach((button) => {
     const map = { left: "arrowleft", right: "arrowright", gas: "arrowup", brake: "arrowdown" };
     const key = map[button.dataset.key];
-    button.addEventListener("pointerdown", () => keys.add(key));
-    button.addEventListener("pointerup", () => keys.delete(key));
-    button.addEventListener("pointerleave", () => keys.delete(key));
+    const press = (event) => {
+      event.preventDefault();
+      button.setPointerCapture?.(event.pointerId);
+      keys.add(key);
+    };
+    const release = () => keys.delete(key);
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
   });
 
-  window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+  function resizeRenderer() {
+    const width = Math.round(window.visualViewport?.width || window.innerWidth);
+    const height = Math.round(window.visualViewport?.height || window.innerHeight);
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+    renderer.setSize(width, height);
+  }
+
+  window.addEventListener("resize", resizeRenderer);
+  window.visualViewport?.addEventListener("resize", resizeRenderer);
+  window.addEventListener("gesturestart", (event) => event.preventDefault());
+  document.addEventListener("touchmove", (event) => {
+    if (event.target.closest("input, .screen")) return;
+    event.preventDefault();
+  }, { passive: false });
 
   function tick() {
     const dt = Math.min(clock.getDelta(), 0.033);

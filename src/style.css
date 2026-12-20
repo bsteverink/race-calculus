@@ -18,16 +18,23 @@ html,
 body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--text);
   font-family: "Source Sans 3", sans-serif;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #game {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .hidden {
@@ -39,11 +46,14 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
   background:
     radial-gradient(circle at 20% 10%, rgba(232, 184, 74, 0.12), transparent 32%),
     linear-gradient(180deg, rgba(7, 9, 13, 0.12), rgba(7, 9, 13, 0.42));
   z-index: 5;
+  touch-action: pan-y;
 }
 
 .screen.dim {
@@ -57,6 +67,10 @@ body {
   place-items: end center;
   padding-bottom: 28px;
   pointer-events: none;
+}
+
+.screen.crash-live .btn {
+  pointer-events: auto;
 }
 
 .crash-banner {
@@ -136,6 +150,25 @@ h2 {
   filter: brightness(1.06);
 }
 
+.btn:not(.primary) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.garage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.garage-btn {
+  pointer-events: auto;
+  align-self: center;
+  padding: 12px 18px;
+  min-height: 48px;
+}
+
 .car-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -189,8 +222,9 @@ h2 {
 .hud-top {
   display: flex;
   gap: 10px;
-  padding: 16px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
   flex-wrap: wrap;
+  align-items: stretch;
 }
 
 .hud-chip {
@@ -315,6 +349,9 @@ h2 {
   color: var(--text);
   font: inherit;
   font-size: 28px;
+  touch-action: manipulation;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .feedback {
@@ -333,20 +370,38 @@ h2 {
 .touch {
   display: none;
   position: absolute;
-  left: 16px;
-  bottom: 16px;
-  gap: 8px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.touch-steer,
+.touch-drive {
+  display: flex;
+  gap: 10px;
   pointer-events: auto;
 }
 
 .touch button {
-  width: 58px;
-  height: 58px;
+  min-width: 76px;
+  height: 76px;
   border: 0;
-  border-radius: 16px;
-  background: rgba(8, 10, 14, 0.7);
+  border-radius: 20px;
+  background: rgba(8, 10, 14, 0.78);
   color: white;
+  font: inherit;
   font-size: 22px;
+  font-weight: 700;
+  touch-action: none;
+}
+
+.touch-drive button {
+  min-width: 92px;
 }
 
 @keyframes pulse {
@@ -358,18 +413,40 @@ h2 {
   }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 980px) {
+  .car-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .panel {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 640px) {
   .car-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
 
+@media (pointer: coarse), (max-width: 1366px) {
   .touch {
     display: flex;
   }
 
   .speedo {
     width: 150px;
-    right: 8px;
-    bottom: 8px;
+    right: 12px;
+    bottom: 108px;
   }
+}
+
+body.touch-device .touch {
+  display: flex;
+}
+
+body.touch-device .speedo {
+  width: 150px;
+  right: 12px;
+  bottom: 108px;
 }
