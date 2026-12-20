@@ -1,4 +1,8 @@
 import { startGame } from "./game.js";
+import { registerServiceWorker, setupInstallHint } from "./pwa.js";
+
+registerServiceWorker();
+setupInstallHint();
 
 startGame().catch((error) => {
   console.error(error);

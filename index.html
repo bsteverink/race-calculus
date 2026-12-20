@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="RekenRace" />
+    <meta name="theme-color" content="#07090d" />
+    <meta name="application-name" content="RekenRace" />
     <title>RekenRace</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -94,6 +101,13 @@
           Rijd je harder dan 120 km/u, dan komt de politie achter je aan.
         </p>
         <button type="button" id="btn-start" class="btn primary">Start</button>
+        <div id="install-hint" class="install-hint hidden">
+          <p id="install-text">Zet RekenRace op je beginscherm, dan start hij als app.</p>
+          <div class="install-actions">
+            <button type="button" id="btn-install" class="btn primary hidden">Installeren</button>
+            <button type="button" id="btn-install-dismiss" class="btn">Niet nu</button>
+          </div>
+        </div>
         <p class="hint">iPad: gebruik de knoppen op het scherm · computer: pijltjes of A/D, omhoog is gas, omlaag is rem · een goed antwoord wordt meteen goedgekeurd</p>
       </div>
     </section>

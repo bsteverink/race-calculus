@@ -131,6 +131,24 @@ h2 {
   line-height: 1.5;
 }
 
+.install-hint {
+  margin: 16px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.install-hint p {
+  margin: 0 0 12px;
+}
+
+.install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .btn {
   appearance: none;
   border: 0;
