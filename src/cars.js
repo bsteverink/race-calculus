@@ -1,0 +1,388 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+export const CARS = [
+  {
+    id: "bugatti",
+    name: "Bugatti",
+    order: 1,
+    blurb: "Eerste auto · diepblauw",
+    color: 0x123a78,
+    accent: 0x0b0d12,
+    maxSpeed: 280,
+    accel: 38,
+    handling: 7.2,
+    model: "coupe",
+  },
+  {
+    id: "ferrari",
+    name: "Ferrari",
+    order: 2,
+    blurb: "Tweede auto · rood",
+    color: 0xc41212,
+    accent: 0x1a1a1a,
+    maxSpeed: 300,
+    accel: 42,
+    handling: 7.6,
+    model: "supercar",
+  },
+  {
+    id: "lamborghini",
+    name: "Lamborghini",
+    order: 3,
+    blurb: "Derde auto · geel",
+    color: 0xf0c400,
+    accent: 0x111111,
+    maxSpeed: 315,
+    accel: 46,
+    handling: 8.0,
+    model: "sports",
+  },
+  {
+    id: "f1",
+    name: "Formule 1",
+    order: 4,
+    blurb: "Vierde auto · open wielen",
+    color: 0x111318,
+    accent: 0xd0122d,
+    maxSpeed: 340,
+    accel: 54,
+    handling: 8.6,
+    model: "f1",
+  },
+  {
+    id: "boaz",
+    name: "Boaz Auto",
+    order: 5,
+    blurb: "Eigen tekening · altijd beschikbaar",
+    color: 0xf2f0ea,
+    accent: 0x2b2b2b,
+    maxSpeed: 260,
+    accel: 36,
+    handling: 7.0,
+    model: "boaz",
+  },
+];
+
+const MODEL_FILES = {
+  coupe: "/models/coupe.glb",
+  supercar: "/models/supercar.glb",
+  sports: "/models/sports.glb",
+  f1: "/models/f1.glb",
+  saloon: "/models/saloon.glb",
+  hatchback: "/models/hatchback.glb",
+  suv: "/models/suv.glb",
+  estate: "/models/estate.glb",
+  crossover: "/models/crossover.glb",
+};
+
+const TRAFFIC_MODELS = ["saloon", "hatchback", "suv", "estate", "crossover"];
+const TRAFFIC_COLORS = [0xd9dde3, 0x2b3340, 0x6b7280, 0x1f4e79, 0x7a2e2e, 0xe8e2d4, 0x355e3b, 0xc9c2b2];
+const WRECK_NAMES = /^(door-|bonnet|boot|rear-wing|wheel-(front|rear)-(left|right)$)/;
+
+const cache = {};
+
+function upgradeMaterial(material, paintColor, accentColor) {
+  const name = (material.name || "").toLowerCase();
+  if (name.startsWith("paint")) {
+    return new THREE.MeshPhysicalMaterial({
+      color: paintColor ?? material.color,
+      metalness: 0.78,
+      roughness: 0.2,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.35,
+    });
+  }
+  if (name === "glass") {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0x8eafc4,
+      metalness: 0.05,
+      roughness: 0.04,
+      transmission: 0.45,
+      transparent: true,
+      opacity: 0.62,
+      envMapIntensity: 1.5,
+    });
+  }
+  const next = material.clone();
+  if (name === "accent" && accentColor != null) next.color.set(accentColor);
+  if (name.includes("lightwhite") || name === "light") {
+    next.emissive = new THREE.Color(0xf4f7ff);
+    next.emissiveIntensity = 1.4;
+  }
+  if (name.includes("lightred")) {
+    next.emissive = new THREE.Color(0xff2a2a);
+    next.emissiveIntensity = 1.6;
+  }
+  if (next.isMeshStandardMaterial || next.isMeshPhysicalMaterial) {
+    next.envMapIntensity = 1.2;
+  }
+  return next;
+}
+
+function applyMaterials(root, paintColor, accentColor) {
+  root.traverse((child) => {
+    if (!child.isMesh) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    const upgraded = materials.map((material) => upgradeMaterial(material, paintColor, accentColor));
+    child.material = Array.isArray(child.material) ? upgraded : upgraded[0];
+  });
+}
+
+function collectWheels(root) {
+  const wheels = [];
+  root.traverse((child) => {
+    if (child.name && /^wheel-(front|rear)-(left|right)$/.test(child.name)) {
+      wheels.push(child);
+    }
+  });
+  root.userData.wheels = wheels;
+}
+
+function collectParts(root) {
+  const parts = [];
+  root.traverse((child) => {
+    if (child.name && WRECK_NAMES.test(child.name)) parts.push(child);
+  });
+  root.userData.parts = parts;
+}
+
+function measure(root) {
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  root.userData.size = { w: Math.max(1.7, size.x), l: Math.max(3.8, size.z) };
+}
+
+function instantiate(modelName, paintColor, accentColor) {
+  const source = cache[modelName];
+  const root = source.scene.clone(true);
+  applyMaterials(root, paintColor, accentColor);
+  collectWheels(root);
+  collectParts(root);
+  measure(root);
+  return root;
+}
+
+export async function loadCarModels() {
+  const loader = new GLTFLoader();
+  await Promise.all(
+    Object.entries(MODEL_FILES).map(async ([name, url]) => {
+      cache[name] = await loader.loadAsync(url);
+    })
+  );
+}
+
+function paintMat(color) {
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    metalness: 0.55,
+    roughness: 0.28,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+  });
+}
+
+function addBoazWheel(group, x, y, z) {
+  const wheel = new THREE.Group();
+  const tire = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 })
+  );
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.24, 10),
+    new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.8, roughness: 0.25 })
+  );
+  tire.rotation.z = Math.PI / 2;
+  hub.rotation.z = Math.PI / 2;
+  wheel.add(tire, hub);
+  for (let i = 0; i < 5; i += 1) {
+    const spoke = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.26, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x333333 })
+    );
+    spoke.rotation.z = (i / 5) * Math.PI;
+    wheel.add(spoke);
+  }
+  wheel.position.set(x, y, z);
+  wheel.userData.spinner = wheel;
+  group.add(wheel);
+  return wheel;
+}
+
+export function createBoazCar(spec) {
+  const group = new THREE.Group();
+  const bodyPaint = paintMat(spec.color);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.5 });
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: 0x9ec4dc,
+    transparent: true,
+    opacity: 0.55,
+    roughness: 0.08,
+  });
+
+  const profile = new THREE.Shape();
+  profile.moveTo(2.22, 0.30);
+  profile.lineTo(2.40, 0.46);
+  profile.quadraticCurveTo(2.08, 0.56, 1.52, 0.60);
+  profile.lineTo(0.94, 0.68);
+  profile.quadraticCurveTo(0.64, 0.90, 0.40, 1.18);
+  profile.lineTo(0.14, 1.36);
+  profile.lineTo(-0.56, 1.34);
+  profile.quadraticCurveTo(-0.80, 1.16, -1.00, 0.96);
+  profile.lineTo(-1.46, 0.86);
+  profile.lineTo(-1.80, 0.80);
+  profile.lineTo(-1.96, 0.50);
+  profile.lineTo(-1.82, 0.30);
+  profile.closePath();
+
+  const bodyGeo = new THREE.ExtrudeGeometry(profile, {
+    depth: 1.62,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.045,
+    bevelSegments: 2,
+  });
+  bodyGeo.translate(0, 0, -0.81);
+  const body = new THREE.Mesh(bodyGeo, bodyPaint);
+  body.rotation.y = -Math.PI / 2;
+  group.add(body);
+
+  const windowL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.40, 1.05), glass);
+  const windowR = windowL.clone();
+  windowL.position.set(-0.84, 1.05, -0.08);
+  windowR.position.set(0.84, 1.05, -0.08);
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.46, 0.05), glass);
+  windshield.position.set(0, 1.02, 0.62);
+  windshield.rotation.x = -0.55;
+  const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.32, 0.05), glass);
+  rearGlass.position.set(0, 1.08, -0.78);
+  rearGlass.rotation.x = 0.48;
+  const doorLineL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.03), dark);
+  const doorLineR = doorLineL.clone();
+  doorLineL.position.set(-0.84, 0.86, 0.18);
+  doorLineR.position.set(0.84, 0.86, 0.18);
+  const doorEdgeL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.72), dark);
+  const doorEdgeR = doorEdgeL.clone();
+  doorEdgeL.position.set(-0.84, 0.56, -0.12);
+  doorEdgeR.position.set(0.84, 0.56, -0.12);
+  const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), bodyPaint);
+  mirror.scale.set(1.15, 0.7, 0.85);
+  mirror.position.set(-0.98, 0.98, 0.62);
+  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.07, 0.30), dark);
+  spoiler.position.set(0, 1.08, -1.78);
+  const spoilerL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.08), dark);
+  const spoilerR = spoilerL.clone();
+  spoilerL.position.set(-0.48, 0.92, -1.78);
+  spoilerR.position.set(0.48, 0.92, -1.78);
+  const antennaL = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.48, 6), dark);
+  const antennaR = antennaL.clone();
+  antennaL.position.set(-0.22, 1.08, -1.92);
+  antennaR.position.set(0.22, 1.08, -1.92);
+  const lightL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.09, 0.07),
+    new THREE.MeshStandardMaterial({ color: 0xfff4c8, emissive: 0xfff4c8, emissiveIntensity: 1.6 })
+  );
+  const lightR = lightL.clone();
+  lightL.position.set(-0.48, 0.48, 2.38);
+  lightR.position.set(0.48, 0.48, 2.38);
+  group.add(
+    windowL, windowR, windshield, rearGlass, doorLineL, doorLineR, doorEdgeL, doorEdgeR,
+    mirror, spoiler, spoilerL, spoilerR, antennaL, antennaR, lightL, lightR
+  );
+
+  const wheels = [
+    addBoazWheel(group, -0.84, 0.34, 1.42),
+    addBoazWheel(group, 0.84, 0.34, 1.42),
+    addBoazWheel(group, -0.84, 0.34, -1.28),
+    addBoazWheel(group, 0.84, 0.34, -1.28),
+  ];
+
+  const smoke = new THREE.Group();
+  for (let i = 0; i < 9; i += 1) {
+    const puff = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18 + (i % 4) * 0.05, 10, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0xd8d8d8,
+        transparent: true,
+        opacity: 0.45,
+        roughness: 1,
+      })
+    );
+    puff.position.set(
+      (i % 2 === 0 ? -0.16 : 0.18) + Math.sin(i) * 0.1,
+      0.30 + (i % 3) * 0.1,
+      -2.18 - i * 0.14
+    );
+    smoke.add(puff);
+  }
+  group.add(smoke);
+
+  group.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  group.userData.wheels = wheels;
+  group.userData.parts = [spoiler, antennaL, antennaR, mirror, windshield];
+  group.userData.smoke = smoke;
+  group.userData.size = { w: 1.9, l: 4.6 };
+  return group;
+}
+
+export function createPoliceCar() {
+  const root = instantiate("saloon", 0xf4f7fb, 0x1d4ed8);
+  const bar = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.08, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0x111318 })
+  );
+  const red = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.12, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2a2a, emissiveIntensity: 2.4 })
+  );
+  const blue = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.12, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0x2a6bff, emissive: 0x2a6bff, emissiveIntensity: 2.4 })
+  );
+  red.position.x = -0.22;
+  blue.position.x = 0.22;
+  bar.add(base, red, blue);
+  bar.position.set(0, 1.52, 0.05);
+  root.add(bar);
+  root.userData.siren = { red, blue };
+  root.userData.speed = 128;
+  root.userData.size = root.userData.size || { w: 1.9, l: 4.6 };
+  return root;
+}
+
+export function createPlayerCar(spec) {
+  if (spec.model === "boaz") return createBoazCar(spec);
+  return instantiate(spec.model, spec.color, spec.accent);
+}
+
+export function createTrafficCar() {
+  const model = TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
+  const color = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
+  const root = instantiate(model, color, null);
+  root.userData.speed = 78 + Math.random() * 36;
+  return root;
+}
+
+export function scorchCar(root) {
+  root.traverse((child) => {
+    if (!child.isMesh) return;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    materials.forEach((material) => {
+      if (material.color) material.color.multiplyScalar(0.28);
+      if (material.emissive) material.emissive.set(0x000000);
+      if ("roughness" in material) material.roughness = 0.95;
+      if ("metalness" in material) material.metalness = 0.15;
+      if ("clearcoat" in material) material.clearcoat = 0;
+    });
+  });
+}
