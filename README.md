@@ -43,7 +43,15 @@ Lokaal controleren:
 npm run preview:pages
 ```
 
-Na een push naar `main` bouwt GitHub Actions hetzelfde pakket en zet het live op Pages.
+Het pakket naar de `gh-pages` branch zetten:
+
+```bash
+npm run deploy:pages
+```
+
+Zet GitHub Pages daarna op branch `gh-pages` en map `/`.
+
+Na een push naar `main` kan GitHub Actions hetzelfde pakket ook live zetten, als Actions op het account beschikbaar is.
 
 ## 3D-modellen
 
