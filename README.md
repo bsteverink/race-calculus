@@ -150,7 +150,7 @@ Publiceren naar de live site:
 1. Commit en push de broncode naar `main`.
 2. Werk daarna `gh-pages` bij met de nieuwe `pages-dist`.
 
-`npm run deploy:pages` maakt een lege tijdelijke repo en pusht `gh-pages`. Als `gh-pages` al bestaat, weigert Git die push. Werk `gh-pages` dan bij door de bestaande branch te clonen, de inhoud te vervangen door `pages-dist`, te committen en te pushen.
+`npm run deploy:pages` clonet de bestaande `gh-pages`, vervangt de inhoud door `pages-dist`, commit en pusht zonder force. Bestaat `gh-pages` nog niet, dan maakt het script de branch aan.
 
 De workflow in `.github/workflows/pages.yml` start bij een push naar `main`. Die Actions-deploy gebruikt de `github-pages` environment. Op dit account mag `main` daar nu niet deployen. Zolang dat zo blijft, is `gh-pages` de werkende route.
 
