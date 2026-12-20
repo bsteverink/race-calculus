@@ -64,16 +64,18 @@ export const CARS = [
   },
 ];
 
+const asset = (path) => `${import.meta.env.BASE_URL}${path}`;
+
 const MODEL_FILES = {
-  coupe: "/models/coupe.glb",
-  supercar: "/models/supercar.glb",
-  sports: "/models/sports.glb",
-  f1: "/models/f1.glb",
-  saloon: "/models/saloon.glb",
-  hatchback: "/models/hatchback.glb",
-  suv: "/models/suv.glb",
-  estate: "/models/estate.glb",
-  crossover: "/models/crossover.glb",
+  coupe: asset("models/coupe.glb"),
+  supercar: asset("models/supercar.glb"),
+  sports: asset("models/sports.glb"),
+  f1: asset("models/f1.glb"),
+  saloon: asset("models/saloon.glb"),
+  hatchback: asset("models/hatchback.glb"),
+  suv: asset("models/suv.glb"),
+  estate: asset("models/estate.glb"),
+  crossover: asset("models/crossover.glb"),
 };
 
 const TRAFFIC_MODELS = ["saloon", "hatchback", "suv", "estate", "crossover"];
