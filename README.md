@@ -90,6 +90,7 @@ public/manifest.json    Webapp-manifest voor installatie op tablets
 public/sw.js            Service worker voor installatie en cache
 public/icons/           App-iconen voor iPad, Android en favicon
 src/pwa.js              Service worker registreren en installatiehint
+src/gpu-fixes.js        Omzeilingen voor GPU's die het beeld verkeerd tekenen
 scripts/build-pages.mjs Pages-build met relatieve paden
 scripts/deploy-pages.mjs Build plus push naar gh-pages
 ```
@@ -124,6 +125,13 @@ Gebruik M4A/AAC, MP3 of WAV. Elk fragment speelt één keer per gebeurtenis. De 
 De GLB-auto's komen uit de CC0-packs Car Park and Road Vehicle Fleet en Vehicle Collection HD van 3DAssets.dev. Boaz Auto en Sepp Motor worden in `src/cars.js` zelf opgebouwd.
 
 Nieuwe GLB-bestanden horen in `public/models/`. Koppel ze daarna in `MODEL_FILES` en, als het een speelbare auto is, in `CARS`.
+
+### GPU-omzeilingen
+
+Samsung Xclipse-GPU's (gezien op een Xclipse 940) tekenen alles zwart wat door de lucht als omgevingslicht wordt belicht. `src/gpu-fixes.js` zet het omgevingslicht op die GPU's uit en maakt de gewone lampen feller. Een kleine offscreen-test herkende het probleem niet, daarom gaat de herkenning op GPU-naam.
+
+- `?debug` toont de GPU en of het omgevingslicht aan staat
+- `?omgeving=aan` of `?omgeving=uit` forceert omgevingslicht
 
 ### GitHub Pages
 
