@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CARS, createPlayerCar, createPoliceCar, createTrafficCar, loadCarModels, scorchCar } from "./cars.js";
 import { createWorld } from "./world.js";
+import { applyGpuFixes } from "./gpu-fixes.js";
 import { makeProblem } from "./math.js";
 import { GameAudio } from "./audio.js";
 
@@ -92,6 +93,7 @@ export async function startGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 600);
   const world = createWorld(scene, renderer);
+  applyGpuFixes(renderer, world);
 
   const progress = loadProgress();
   let selected = CARS[0];
