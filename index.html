@@ -2,7 +2,9 @@
 <html lang="nl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>RekenRace</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -10,8 +12,8 @@
       href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Source+Sans+3:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-CA4Q_zpz.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DtWEXS9j.css">
+    <script type="module" crossorigin src="./assets/index-BPUR3guJ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CIb1D5rN.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -45,6 +47,7 @@
           <span class="label">Versnelling</span>
           <strong id="hud-gear">1</strong>
         </div>
+        <button type="button" id="btn-garage" class="btn garage-btn">Garage</button>
       </div>
 
       <div class="speedo">
@@ -70,10 +73,14 @@
       </div>
 
       <div class="touch" id="touch">
-        <button type="button" data-key="left">◀</button>
-        <button type="button" data-key="brake">▼</button>
-        <button type="button" data-key="gas">▲</button>
-        <button type="button" data-key="right">▶</button>
+        <div class="touch-steer">
+          <button type="button" data-key="left" aria-label="Links">◀</button>
+          <button type="button" data-key="right" aria-label="Rechts">▶</button>
+        </div>
+        <div class="touch-drive">
+          <button type="button" data-key="brake" aria-label="Remmen">Rem</button>
+          <button type="button" data-key="gas" aria-label="Gas">Gas</button>
+        </div>
       </div>
     </div>
 
@@ -87,7 +94,7 @@
           De politie zit achter je aan.
         </p>
         <button type="button" id="btn-start" class="btn primary">Start</button>
-        <p class="hint">Pijltjes of A/D om te sturen · omhoog is gas, omlaag is rem · Enter om een som te bevestigen</p>
+        <p class="hint">iPad: gebruik de knoppen op het scherm · computer: pijltjes of A/D, omhoog is gas, omlaag is rem · Enter bevestigt een som</p>
       </div>
     </section>
 
@@ -96,7 +103,9 @@
         <p class="eyebrow">Garage</p>
         <h2>Kies je auto</h2>
         <div id="car-grid" class="car-grid"></div>
-        <button type="button" id="btn-race" class="btn primary">Rijden</button>
+        <div class="garage-actions">
+          <button type="button" id="btn-race" class="btn primary">Rijden</button>
+        </div>
       </div>
     </section>
 
@@ -115,6 +124,7 @@
           <button type="submit" class="btn primary">Check</button>
         </form>
         <p id="math-feedback" class="feedback"></p>
+        <button type="button" id="btn-math-garage" class="btn">Garage</button>
       </div>
     </section>
 
@@ -123,7 +133,10 @@
         <p class="eyebrow">Oeps</p>
         <h2 id="crash-title">Botsing!</h2>
         <p id="crash-text">Je bent tegen een auto gereden. Probeer de rit opnieuw.</p>
-        <button type="button" id="btn-retry" class="btn primary">Opnieuw</button>
+        <div class="garage-actions">
+          <button type="button" id="btn-retry" class="btn primary">Opnieuw</button>
+          <button type="button" id="btn-crash-garage" class="btn">Garage</button>
+        </div>
       </div>
     </section>
 
