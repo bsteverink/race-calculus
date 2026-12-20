@@ -9,6 +9,7 @@ Een 3D-rekenspel in de browser. Rijd over de snelweg, ontwijk verkeer en los elk
 3. Lamborghini
 4. Formule 1
 5. Boaz Auto
+6. Sepp Motor
 
 ## Spelen
 

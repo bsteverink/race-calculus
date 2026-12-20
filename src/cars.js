@@ -62,6 +62,18 @@ export const CARS = [
     handling: 7.0,
     model: "boaz",
   },
+  {
+    id: "sepp",
+    name: "Sepp Motor",
+    order: 6,
+    blurb: "Eigen tekening · altijd beschikbaar",
+    color: 0x111111,
+    accent: 0xc41212,
+    maxSpeed: 250,
+    accel: 44,
+    handling: 8.2,
+    model: "sepp",
+  },
 ];
 
 const asset = (path) => `${import.meta.env.BASE_URL}${path}`;
@@ -362,8 +374,158 @@ export function createPoliceCar() {
   return root;
 }
 
+function addSeppWheel(group, z) {
+  const wheel = new THREE.Group();
+  const tire = new THREE.Mesh(
+    new THREE.TorusGeometry(0.38, 0.09, 10, 18),
+    new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.85 })
+  );
+  tire.rotation.y = Math.PI / 2;
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.08, 0.12, 10),
+    new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.85, roughness: 0.2 })
+  );
+  hub.rotation.z = Math.PI / 2;
+  const spokeMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a });
+  const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.68, 0.04), spokeMat);
+  const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.68), spokeMat);
+  wheel.add(tire, hub, spokeA, spokeB);
+  wheel.position.set(0, 0.47, z);
+  wheel.userData.spinner = wheel;
+  group.add(wheel);
+  return wheel;
+}
+
+function placeLimb(group, from, to, radius, material) {
+  const start = new THREE.Vector3(...from);
+  const end = new THREE.Vector3(...to);
+  const direction = new THREE.Vector3().subVectors(end, start);
+  const length = direction.length();
+  const limb = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.92, length, 8), material);
+  limb.position.copy(start).add(end).multiplyScalar(0.5);
+  limb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  group.add(limb);
+  return limb;
+}
+
+function addSeppRider(group) {
+  const jacket = new THREE.MeshBasicMaterial({ color: 0x1f6feb });
+  const pants = new THREE.MeshBasicMaterial({ color: 0x1a1f2b });
+  const helmetMat = new THREE.MeshBasicMaterial({ color: 0xc41212 });
+  const visorMat = new THREE.MeshBasicMaterial({ color: 0x172033 });
+  const skin = new THREE.MeshBasicMaterial({ color: 0xf0c7a0 });
+  const bootMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const rider = new THREE.Group();
+
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.24), pants);
+  hips.position.set(0, 1.08, -0.62);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.22), jacket);
+  torso.position.set(0, 1.34, -0.4);
+  torso.rotation.x = 0.42;
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), helmetMat);
+  helmet.position.set(0, 1.66, -0.16);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.07), visorMat);
+  visor.position.set(0, 1.64, -0.02);
+  rider.add(hips, torso, helmet, visor);
+
+  placeLimb(rider, [-0.16, 1.46, -0.28], [-0.34, 1.1, 0.76], 0.045, jacket);
+  placeLimb(rider, [0.16, 1.46, -0.28], [0.34, 1.1, 0.76], 0.045, jacket);
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin);
+  const handR = handL.clone();
+  handL.position.set(-0.34, 1.1, 0.76);
+  handR.position.set(0.34, 1.1, 0.76);
+  rider.add(handL, handR);
+
+  placeLimb(rider, [-0.1, 1.02, -0.58], [-0.18, 0.62, -0.22], 0.055, pants);
+  placeLimb(rider, [0.1, 1.02, -0.58], [0.18, 0.62, -0.22], 0.055, pants);
+  placeLimb(rider, [-0.18, 0.62, -0.22], [-0.2, 0.38, -0.05], 0.045, pants);
+  placeLimb(rider, [0.18, 0.62, -0.22], [0.2, 0.38, -0.05], 0.045, pants);
+  const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.18), bootMat);
+  const bootR = bootL.clone();
+  bootL.position.set(-0.2, 0.36, 0.02);
+  bootR.position.set(0.2, 0.36, 0.02);
+  rider.add(bootL, bootR);
+
+  group.add(rider);
+  return rider;
+}
+
+export function createSeppMotor(spec) {
+  const group = new THREE.Group();
+  const bodyPaint = new THREE.MeshBasicMaterial({ color: 0x141414 });
+  const accent = new THREE.MeshBasicMaterial({ color: spec.accent });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.9, roughness: 0.22 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.55 });
+
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 1.55), bodyPaint);
+  tank.position.set(0, 0.78, 0.05);
+  const tankTop = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 1.28), accent);
+  tankTop.position.set(0, 0.98, 0.08);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.55), new THREE.MeshBasicMaterial({ color: 0x1c1c1c }));
+  seat.position.set(0, 0.92, -0.72);
+  const rearHump = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.42), bodyPaint);
+  rearHump.position.set(0, 1.02, -1.05);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.38), bodyPaint);
+  nose.position.set(0, 0.86, 1.05);
+  nose.rotation.x = -0.35;
+  const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.22), accent);
+  fairing.position.set(0, 0.98, 1.18);
+  const headlight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.1, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0xfff4c8, emissive: 0xfff4c8, emissiveIntensity: 1.8 })
+  );
+  headlight.position.set(0, 0.9, 1.28);
+  const forkL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8), metal);
+  const forkR = forkL.clone();
+  forkL.position.set(-0.1, 0.62, 1.02);
+  forkR.position.set(0.1, 0.62, 1.02);
+  forkL.rotation.x = 0.18;
+  forkR.rotation.x = 0.18;
+  const swingL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.7), dark);
+  const swingR = swingL.clone();
+  swingL.position.set(-0.12, 0.48, -0.72);
+  swingR.position.set(0.12, 0.48, -0.72);
+  const bars = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.05), metal);
+  bars.position.set(0, 1.08, 0.78);
+  const gripL = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8), dark);
+  const gripR = gripL.clone();
+  gripL.rotation.z = Math.PI / 2;
+  gripR.rotation.z = Math.PI / 2;
+  gripL.position.set(-0.34, 1.08, 0.78);
+  gripR.position.set(0.34, 1.08, 0.78);
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 8), metal);
+  exhaust.rotation.x = Math.PI / 2;
+  exhaust.position.set(0.22, 0.42, -0.85);
+  const tailLight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.08, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2a2a, emissiveIntensity: 1.8 })
+  );
+  tailLight.position.set(0, 0.98, -1.28);
+
+  group.add(
+    tank, tankTop, seat, rearHump, nose, fairing, headlight,
+    forkL, forkR, swingL, swingR, bars, gripL, gripR, exhaust, tailLight
+  );
+
+  const wheels = [addSeppWheel(group, 1.02), addSeppWheel(group, -1.02)];
+  addSeppRider(group);
+
+  group.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  group.userData.wheels = wheels;
+  group.userData.parts = [fairing, bars, nose];
+  group.scale.setScalar(1.62);
+  group.userData.size = { w: 1.35, l: 3.8 };
+  return group;
+}
+
 export function createPlayerCar(spec) {
   if (spec.model === "boaz") return createBoazCar(spec);
+  if (spec.model === "sepp") return createSeppMotor(spec);
   return instantiate(spec.model, spec.color, spec.accent);
 }
 

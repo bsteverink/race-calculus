@@ -13,6 +13,7 @@ const STAGE_SECONDS = 120;
 const SPEEDO_LENGTH = 251;
 const ANSWER_START = 7;
 const GEAR_LIMITS = [0, 45, 85, 125, 170, 220, 400];
+const POLICE_SPEED = 120;
 
 const keys = new Set();
 const audio = new GameAudio();
@@ -48,9 +49,10 @@ const ui = {
 
 function loadProgress() {
   try {
-    return JSON.parse(localStorage.getItem(SAVE_KEY)) || { unlocked: 1, score: 0 };
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
+    return { unlocked: 6, score: saved.score || 0 };
   } catch {
-    return { unlocked: 1, score: 0 };
+    return { unlocked: 6, score: 0 };
   }
 }
 
@@ -100,7 +102,6 @@ export async function startGame() {
   const police = [];
   const particles = [];
   const clock = new THREE.Clock();
-  let sirenTick = 0;
   let mathCloseTimer = 0;
 
   if (navigator.maxTouchPoints > 0) document.body.classList.add("touch-device");
@@ -140,7 +141,7 @@ export async function startGame() {
   function renderGarage() {
     ui.carGrid.innerHTML = "";
     CARS.forEach((car) => {
-      const locked = car.id !== "boaz" && car.order > progress.unlocked;
+      const locked = false;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `car-card${car.id === selected.id ? " selected" : ""}${locked ? " locked" : ""}`;
@@ -152,6 +153,7 @@ export async function startGame() {
       btn.addEventListener("click", () => {
         if (locked) return;
         setPlayerCar(car);
+        if (car.id === "sepp") audio.revBike();
         renderGarage();
       });
       ui.carGrid.appendChild(btn);
@@ -174,14 +176,19 @@ export async function startGame() {
     police.splice(0).forEach((car) => scene.remove(car));
   }
 
+  function dismissPolice() {
+    clearPolice();
+    audio.stopChase();
+    hide(ui.policeAlert);
+  }
+
   function spawnPolice() {
     clearPolice();
-    for (let i = 0; i < 2; i += 1) {
-      const car = createPoliceCar();
-      car.position.set(i === 0 ? -2.4 : 2.4, 0, -11.4 - i * 4.4);
-      scene.add(car);
-      police.push(car);
-    }
+    const car = createPoliceCar();
+    car.position.set(LANES[Math.floor(Math.random() * LANES.length)], 0, -14);
+    scene.add(car);
+    police.push(car);
+    audio.playChase();
   }
 
   function gearForSpeed(speed) {
@@ -227,7 +234,7 @@ export async function startGame() {
     clearPolice();
     clearDebris();
     for (let i = 0; i < 11; i += 1) spawnTraffic(true);
-    spawnPolice();
+    audio.stopChase();
     hide(ui.bomb);
     hide(ui.crash);
     hide(ui.policeAlert);
@@ -282,7 +289,8 @@ export async function startGame() {
     state.crashTime = 0;
     state.crashKind = kind;
     state.wrecked = false;
-    audio.setEngine(0, selected.maxSpeed, false);
+    audio.setEngine(0, selected.maxSpeed, false, 1, selected.model === "sepp");
+    audio.stopChase();
     hideAllScreens();
     show(ui.hud);
     show(ui.crash);
@@ -292,18 +300,17 @@ export async function startGame() {
       audio.explode();
       burst(0xff6a1a, 80);
       ui.crashTitle.textContent = "Snelheidsbom!";
-      ui.crashText.textContent = "De auto wordt helemaal kapotgeslagen...";
+      ui.crashText.textContent = "Je voertuig wordt helemaal kapotgeslagen...";
     } else if (kind === "police") {
       audio.crash();
-      audio.siren();
       burst(0x4d7cff, 56);
       ui.crashTitle.textContent = "Politie!";
-      ui.crashText.textContent = "De politie heeft je ingehaald. De auto wordt kapotgeslagen...";
+      ui.crashText.textContent = "De politie heeft je ingehaald. Je voertuig wordt kapotgeslagen...";
     } else {
       audio.crash();
       burst(0xffd27a, 56);
       ui.crashTitle.textContent = "Botsing!";
-      ui.crashText.textContent = "De auto wordt helemaal kapotgeslagen...";
+      ui.crashText.textContent = "Je voertuig wordt helemaal kapotgeslagen...";
     }
     state.shake = 1.4;
   }
@@ -337,13 +344,15 @@ export async function startGame() {
       state.mathIn = MATH_EVERY;
       state.mathLocked = false;
       state.mode = "playing";
+      dismissPolice();
     }, delay);
   }
 
   function openGarage() {
     clearTimeout(mathCloseTimer);
     keys.clear();
-    audio.setEngine(0, selected.maxSpeed, false);
+    audio.setEngine(0, selected.maxSpeed, false, 1, selected.model === "sepp");
+    audio.stopChase();
     hideAllScreens();
     hide(ui.hud);
     hide(ui.bomb);
@@ -381,9 +390,9 @@ export async function startGame() {
 
   function finishStage() {
     state.mode = "clear";
-    audio.setEngine(0, selected.maxSpeed, false);
-    const next = Math.min(4, selected.order + 1);
-    if (selected.order < 5 && next > progress.unlocked) progress.unlocked = next;
+    audio.setEngine(0, selected.maxSpeed, false, 1, selected.model === "sepp");
+    audio.stopChase();
+    progress.unlocked = 6;
     progress.score = Math.max(progress.score, state.score);
     saveProgress(progress);
     hide(ui.hud);
@@ -391,19 +400,22 @@ export async function startGame() {
     if (selected.id === "boaz") {
       ui.clearTitle.textContent = "Rit gehaald!";
       ui.clearText.textContent = `Score: ${state.score}. De Boaz Auto heeft het gedaan.`;
+    } else if (selected.id === "sepp") {
+      ui.clearTitle.textContent = "Rit gehaald!";
+      ui.clearText.textContent = `Score: ${state.score}. De Sepp Motor heeft het gedaan.`;
     } else if (selected.order === 4) {
       ui.clearTitle.textContent = "Kampioen!";
       ui.clearText.textContent = `Je hebt alle vier de auto's gereden. Score: ${state.score}.`;
     } else {
       ui.clearTitle.textContent = "Rit gehaald!";
-      ui.clearText.textContent = `${CARS[selected.order].name} is ontgrendeld. Score: ${state.score}.`;
+      ui.clearText.textContent = `Score: ${state.score}.`;
     }
     show(ui.clear);
   }
 
   function updateHud() {
     ui.hudCar.textContent = selected.name;
-    ui.hudStage.textContent = selected.id === "boaz" ? "Boaz" : `${selected.order} / 4`;
+    ui.hudStage.textContent = selected.id === "boaz" ? "Boaz" : selected.id === "sepp" ? "Sepp" : `${selected.order} / 4`;
     ui.hudScore.textContent = String(state.score);
     ui.hudSpeed.textContent = String(Math.round(state.speed));
     ui.hudTimer.textContent = String(Math.max(0, Math.ceil(state.mathIn)));
@@ -450,6 +462,7 @@ export async function startGame() {
   });
 
   document.getElementById("btn-retry").addEventListener("click", () => {
+    audio.resume();
     hideAllScreens();
     show(ui.hud);
     resetRun();
@@ -457,7 +470,7 @@ export async function startGame() {
   });
 
   document.getElementById("btn-next").addEventListener("click", () => {
-    if (progress.unlocked > selected.order) setPlayerCar(CARS[selected.order]);
+    if (selected.order < CARS.length) setPlayerCar(CARS[selected.order]);
     openGarage();
   });
 
@@ -465,8 +478,7 @@ export async function startGame() {
   document.getElementById("btn-math-garage").addEventListener("click", openGarage);
   document.getElementById("btn-crash-garage").addEventListener("click", openGarage);
 
-  document.getElementById("math-form").addEventListener("submit", (event) => {
-    event.preventDefault();
+  function submitMathAnswer() {
     if (state.mode !== "math" || !state.problem || state.mathLocked) return;
     state.mathLocked = true;
     const value = Number(ui.mathAnswer.value);
@@ -485,6 +497,18 @@ export async function startGame() {
       applyWrongAnswer(`Fout. Het antwoord is ${state.problem.answer}.`);
       closeMathSoon(1100);
     }
+  }
+
+  document.getElementById("math-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitMathAnswer();
+  });
+
+  ui.mathAnswer.addEventListener("input", () => {
+    if (state.mode !== "math" || !state.problem || state.mathLocked) return;
+    const raw = ui.mathAnswer.value.trim();
+    if (raw === "") return;
+    if (Number(raw) === state.problem.answer) submitMathAnswer();
   });
 
   window.addEventListener("keydown", (event) => {
@@ -599,12 +623,18 @@ export async function startGame() {
         if (overlaps(playerMesh, car) && state.mode === "playing") fail("crash");
       });
 
+      if (state.speed > POLICE_SPEED) {
+        if (police.length === 0) spawnPolice();
+      } else if (police.length > 0) {
+        dismissPolice();
+      }
+
       police.forEach((car) => {
-        const closing = state.speed < 108 ? 10 : 1.15;
+        const closing = state.speed < 108 ? 3.4 : 0.28;
         const chaseSpeed = state.speed + closing;
-        car.userData.speed = THREE.MathUtils.lerp(car.userData.speed || chaseSpeed, chaseSpeed, 0.06);
+        car.userData.speed = THREE.MathUtils.lerp(car.userData.speed || chaseSpeed, chaseSpeed, 0.04);
         car.position.z += ((car.userData.speed - state.speed) / 3.6) * dt;
-        car.position.x = THREE.MathUtils.lerp(car.position.x, state.x, 0.018);
+        car.position.x = THREE.MathUtils.lerp(car.position.x, state.x, 0.01);
         const flash = Math.sin(state.stageTime * 14) > 0;
         if (car.userData.siren) {
           car.userData.siren.red.material.emissiveIntensity = flash ? 3.2 : 0.3;
@@ -614,14 +644,9 @@ export async function startGame() {
           wheel.rotation.x += (chaseSpeed / 3.6) * dt * 2.4;
         });
         if (car.position.z > 8) car.position.z = -14;
-        if (car.position.z < -30) car.position.z = -14;
+        if (car.position.z < -28) car.position.z = -14;
         if (overlaps(playerMesh, car) && state.mode === "playing") fail("police");
       });
-      sirenTick += dt;
-      if (sirenTick > 0.45) {
-        audio.siren();
-        sirenTick = 0;
-      }
 
       if (traffic.length < 12 && Math.random() < 0.03) spawnTraffic(true);
       if (state.mathIn <= 0 && state.mode === "playing") openMath();
@@ -662,7 +687,6 @@ export async function startGame() {
         playerMesh.scale.set(1.08, 0.62, 1.12);
         state.wrecked = true;
         burst(0x333333, 30);
-        audio.explode();
       }
       if (state.crashTime > 3.4) {
         playerMesh.scale.set(1.18, 0.38, 1.22);
@@ -678,7 +702,8 @@ export async function startGame() {
     }
 
     world.update(state.distance, state.x);
-    audio.setEngine(state.speed, state.maxSpeed || selected.maxSpeed, playing, state.gear);
+    audio.setEngine(state.speed, state.maxSpeed || selected.maxSpeed, playing, state.gear, selected.model === "sepp");
+    if (!["playing", "math"].includes(state.mode) || police.length === 0) audio.stopChase();
 
     debris.forEach((part) => {
       if (!part.userData.vel) return;
