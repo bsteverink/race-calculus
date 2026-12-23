@@ -539,9 +539,9 @@ export function createSeppMotor(spec) {
   });
   group.userData.wheels = wheels;
   group.userData.parts = [fairing, bars, nose];
-  group.scale.setScalar(1.28);
-  group.userData.baseScale = 1.28;
-  group.userData.size = { w: 1.15, l: 3.2 };
+  group.scale.setScalar(0.92);
+  group.userData.baseScale = 0.92;
+  group.userData.size = { w: 0.83, l: 2.3 };
   return group;
 }
 
