@@ -12,6 +12,7 @@ Live: [https://bsteverink.github.io/race-calculus/](https://bsteverink.github.io
 4. Formule 1
 5. Boaz Auto
 6. Sepp Motor
+7. SEPP SEPP auto
 
 Alle auto's zijn vanaf het begin beschikbaar.
 
@@ -79,7 +80,7 @@ Gebruik de live HTTPS-site of `localhost`. Installeren werkt niet vanaf een gewo
 index.html              Schermen, HUD en touchknoppen
 src/main.js             Start het spel
 src/game.js             Spelloop, HUD, politie, sommen en botsingen
-src/cars.js             Autolijst, GLB-laden, Boaz Auto en Sepp Motor
+src/cars.js             Autolijst, GLB-laden, Boaz Auto, Sepp Motor en SEPP SEPP auto
 src/world.js            Weg, lucht, bomen en omgeving
 src/math.js             Sommen: tafels, plus en min
 src/audio.js            Motor, piepjes en opgenomen geluiden
@@ -122,7 +123,7 @@ Gebruik M4A/AAC, MP3 of WAV. Elk fragment speelt één keer per gebeurtenis. De 
 
 ### 3D-modellen
 
-De GLB-auto's komen uit de CC0-packs Car Park and Road Vehicle Fleet en Vehicle Collection HD van 3DAssets.dev. Boaz Auto en Sepp Motor worden in `src/cars.js` zelf opgebouwd.
+De GLB-auto's komen uit de CC0-packs Car Park and Road Vehicle Fleet en Vehicle Collection HD van 3DAssets.dev. Boaz Auto, Sepp Motor en SEPP SEPP auto worden in `src/cars.js` zelf opgebouwd.
 
 Nieuwe GLB-bestanden horen in `public/models/`. Koppel ze daarna in `MODEL_FILES` en, als het een speelbare auto is, in `CARS`.
 

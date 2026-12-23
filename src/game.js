@@ -51,9 +51,9 @@ const ui = {
 function loadProgress() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
-    return { unlocked: 6, score: saved.score || 0 };
+    return { unlocked: 7, score: saved.score || 0 };
   } catch {
-    return { unlocked: 6, score: 0 };
+    return { unlocked: 7, score: 0 };
   }
 }
 
@@ -132,6 +132,15 @@ export async function startGame() {
   };
 
   const debris = [];
+
+  function playerBaseScale() {
+    return playerMesh.userData.baseScale || 1;
+  }
+
+  function restorePlayerScale() {
+    const scale = playerBaseScale();
+    playerMesh.scale.set(scale, scale, scale);
+  }
 
   function setPlayerCar(spec) {
     scene.remove(playerMesh);
@@ -364,7 +373,7 @@ export async function startGame() {
     clearDebris();
     playerMesh.position.set(0, 0, 0);
     playerMesh.rotation.set(0, 0, 0);
-    playerMesh.scale.set(1, 1, 1);
+    restorePlayerScale();
     ui.crash.classList.remove("crash-live");
     document.getElementById("btn-retry").classList.remove("hidden");
     renderGarage();
@@ -394,7 +403,7 @@ export async function startGame() {
     state.mode = "clear";
     audio.setEngine(0, selected.maxSpeed, false, 1, selected.model === "sepp");
     audio.stopChase();
-    progress.unlocked = 6;
+    progress.unlocked = 7;
     progress.score = Math.max(progress.score, state.score);
     saveProgress(progress);
     hide(ui.hud);
@@ -405,6 +414,9 @@ export async function startGame() {
     } else if (selected.id === "sepp") {
       ui.clearTitle.textContent = "Rit gehaald!";
       ui.clearText.textContent = `Score: ${state.score}. De Sepp Motor heeft het gedaan.`;
+    } else if (selected.id === "sepsep") {
+      ui.clearTitle.textContent = "Rit gehaald!";
+      ui.clearText.textContent = `Score: ${state.score}. De SEPP SEPP auto heeft het gedaan.`;
     } else if (selected.order === 4) {
       ui.clearTitle.textContent = "Kampioen!";
       ui.clearText.textContent = `Je hebt alle vier de auto's gereden. Score: ${state.score}.`;
@@ -417,7 +429,13 @@ export async function startGame() {
 
   function updateHud() {
     ui.hudCar.textContent = selected.name;
-    ui.hudStage.textContent = selected.id === "boaz" ? "Boaz" : selected.id === "sepp" ? "Sepp" : `${selected.order} / 4`;
+    ui.hudStage.textContent = selected.id === "boaz"
+      ? "Boaz"
+      : selected.id === "sepp"
+        ? "Sepp"
+        : selected.id === "sepsep"
+          ? "SEPP SEPP"
+          : `${selected.order} / 4`;
     ui.hudScore.textContent = String(state.score);
     ui.hudSpeed.textContent = String(Math.round(state.speed));
     ui.hudTimer.textContent = String(Math.max(0, Math.ceil(state.mathIn)));
@@ -555,6 +573,42 @@ export async function startGame() {
     event.preventDefault();
   }, { passive: false });
 
+  function animatePlayerSmoke(dt, driving) {
+    const smoke = playerMesh.userData.smoke;
+    if (!smoke) return;
+    const t = clock.elapsedTime;
+    smoke.children.forEach((puff, index) => {
+      const kind = puff.userData.kind;
+      if (kind === "stack") {
+        puff.position.y += dt * (0.38 + (index % 3) * 0.06);
+        puff.position.x = puff.userData.baseX + Math.sin(t * 2.1 + index) * 0.07;
+        puff.position.z = puff.userData.baseZ - (puff.position.y - puff.userData.baseY) * 0.08;
+        const rise = puff.position.y - puff.userData.baseY;
+        const scale = 1 + rise * 0.5;
+        puff.scale.set(scale, scale, scale);
+        puff.material.opacity = Math.max(0.08, 0.48 - rise * 0.32);
+        if (puff.position.y > puff.userData.baseY + 1.05) {
+          puff.position.set(puff.userData.baseX, puff.userData.baseY, puff.userData.baseZ);
+          puff.scale.set(1, 1, 1);
+        }
+      } else if (kind === "exhaust") {
+        puff.position.z -= dt * (driving ? 1.7 : 0.7);
+        puff.material.opacity = 0.18 + Math.abs(Math.sin(t * 3.2 + index)) * 0.28;
+        if (puff.position.z < puff.userData.baseZ - 1.15) {
+          puff.position.set(puff.userData.baseX, puff.userData.baseY, puff.userData.baseZ);
+        }
+      } else if (driving) {
+        puff.position.z -= dt * 1.4;
+        puff.material.opacity = 0.2 + Math.abs(Math.sin(state.stageTime * 3 + index)) * 0.3;
+        if (puff.position.z < -3.4) puff.position.z = -2.1;
+      }
+    });
+    if (playerMesh.userData.flame) {
+      playerMesh.userData.flame.material.emissiveIntensity = 1.4 + Math.abs(Math.sin(t * 11)) * 1.1;
+      playerMesh.userData.flame.scale.setScalar(0.92 + Math.abs(Math.sin(t * 13)) * 0.18);
+    }
+  }
+
   function tick() {
     const dt = Math.min(clock.getDelta(), 0.033);
     const playing = state.mode === "playing";
@@ -576,13 +630,7 @@ export async function startGame() {
       playerMesh.rotation.z = THREE.MathUtils.lerp(playerMesh.rotation.z, -steer * 0.08, 0.12);
       playerMesh.rotation.y = THREE.MathUtils.lerp(playerMesh.rotation.y, -steer * 0.12, 0.12);
       playerMesh.position.x = state.x;
-      if (playerMesh.userData.smoke) {
-        playerMesh.userData.smoke.children.forEach((puff, index) => {
-          puff.position.z -= dt * 1.4;
-          puff.material.opacity = 0.2 + Math.abs(Math.sin(state.stageTime * 3 + index)) * 0.3;
-          if (puff.position.z < -3.4) puff.position.z = -2.1;
-        });
-      }
+      animatePlayerSmoke(dt, true);
       const spin = (state.speed / 3.6) * dt * 2.4;
       playerMesh.userData.wheels?.forEach((wheel) => {
         if (wheel.userData.spinner) wheel.userData.spinner.rotation.x += spin;
@@ -686,12 +734,14 @@ export async function startGame() {
       }
       if (state.crashTime > 2.6 && !state.wrecked) {
         scorchCar(playerMesh);
-        playerMesh.scale.set(1.08, 0.62, 1.12);
+        const wreckScale = playerBaseScale();
+        playerMesh.scale.set(1.08 * wreckScale, 0.62 * wreckScale, 1.12 * wreckScale);
         state.wrecked = true;
         burst(0x333333, 30);
       }
       if (state.crashTime > 3.4) {
-        playerMesh.scale.set(1.18, 0.38, 1.22);
+        const wreckScale = playerBaseScale();
+        playerMesh.scale.set(1.18 * wreckScale, 0.38 * wreckScale, 1.22 * wreckScale);
         playerMesh.rotation.x = 0.55;
       }
       if (Math.random() < 0.7) burst(state.crashTime > 2.6 ? 0x2b2b2b : 0xff7a2a, 4);
@@ -699,6 +749,7 @@ export async function startGame() {
     } else if (state.mode === "garage" || state.mode === "menu") {
       playerMesh.rotation.y += dt * 0.45;
       playerMesh.position.set(0, 0, 0);
+      animatePlayerSmoke(dt, false);
     } else {
       playerMesh.rotation.y = THREE.MathUtils.lerp(playerMesh.rotation.y, 0, 0.08);
     }

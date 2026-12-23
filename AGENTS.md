@@ -20,7 +20,7 @@ Voeg geen extra libraries, bundlers of frameworks toe tenzij de gebruiker daarom
 ## Bestanden
 
 - `src/game.js`: state, HUD, politie, sommen, botsingen
-- `src/cars.js`: `CARS`, GLB-laden, Boaz Auto, Sepp Motor
+- `src/cars.js`: `CARS`, GLB-laden, Boaz Auto, Sepp Motor, SEPP SEPP auto
 - `src/world.js`: weg en omgeving
 - `src/math.js`: sommen
 - `src/audio.js`: motor, feedbackpiepjes, samples
@@ -53,7 +53,7 @@ Tenzij de gebruiker iets anders vraagt:
 - Houd de site installeerbaar: manifest, iconen van 192 en 512, service worker met fetch-handler, `display: standalone`
 - Nieuwe geluiden: M4A/AAC, MP3 of WAV
 
-Boaz Auto en Sepp Motor zijn geen GLB-modellen. Pas die meshes aan in `src/cars.js`.
+Boaz Auto, Sepp Motor en SEPP SEPP auto zijn geen GLB-modellen. Pas die meshes aan in `src/cars.js`.
 
 ## UI
 

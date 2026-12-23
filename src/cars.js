@@ -45,8 +45,8 @@ export const CARS = [
     blurb: "Vierde auto · open wielen",
     color: 0x111318,
     accent: 0xd0122d,
-    maxSpeed: 340,
-    accel: 54,
+    maxSpeed: 380,
+    accel: 60,
     handling: 8.6,
     model: "f1",
   },
@@ -57,8 +57,8 @@ export const CARS = [
     blurb: "Eigen tekening · altijd beschikbaar",
     color: 0xf2f0ea,
     accent: 0x2b2b2b,
-    maxSpeed: 260,
-    accel: 36,
+    maxSpeed: 285,
+    accel: 40,
     handling: 7.0,
     model: "boaz",
   },
@@ -69,10 +69,22 @@ export const CARS = [
     blurb: "Eigen tekening · altijd beschikbaar",
     color: 0x111111,
     accent: 0xc41212,
-    maxSpeed: 250,
-    accel: 44,
+    maxSpeed: 275,
+    accel: 48,
     handling: 8.2,
     model: "sepp",
+  },
+  {
+    id: "sepsep",
+    name: "SEPP SEPP auto",
+    order: 7,
+    blurb: "Stoomdragster · altijd beschikbaar",
+    color: 0xf0e2c0,
+    accent: 0xd4541a,
+    maxSpeed: 352,
+    accel: 54,
+    handling: 6.8,
+    model: "sepsep",
   },
 ];
 
@@ -518,14 +530,345 @@ export function createSeppMotor(spec) {
   });
   group.userData.wheels = wheels;
   group.userData.parts = [fairing, bars, nose];
-  group.scale.setScalar(1.62);
-  group.userData.size = { w: 1.35, l: 3.8 };
+  group.scale.setScalar(1.28);
+  group.userData.baseScale = 1.28;
+  group.userData.size = { w: 1.15, l: 3.2 };
+  return group;
+}
+
+function makeSepSepDecal(mirrored = false) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, 512, 256);
+  if (mirrored) {
+    ctx.translate(512, 0);
+    ctx.scale(-1, 1);
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(28, 142);
+  ctx.lineTo(132, 142);
+  ctx.lineTo(96, 182);
+  ctx.lineTo(196, 182);
+  ctx.lineTo(42, 248);
+  ctx.lineTo(98, 194);
+  ctx.lineTo(18, 194);
+  ctx.closePath();
+  ctx.fillStyle = "#ffe14a";
+  ctx.fill();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#1a1008";
+  ctx.lineWidth = 12;
+  ctx.stroke();
+
+  ctx.fillStyle = "#1a1008";
+  ctx.font = 'italic 700 120px "Oswald", "Source Sans 3", sans-serif';
+  ctx.textBaseline = "middle";
+  ctx.fillText("Sepp", 214, 92);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function addSepSepWheel(group, x, y, z, radius, width) {
+  const wheel = new THREE.Group();
+  const tire = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, width, 20),
+    new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 })
+  );
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.05, 12),
+    new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.8, roughness: 0.25 })
+  );
+  tire.rotation.z = Math.PI / 2;
+  hub.rotation.z = Math.PI / 2;
+  const spokeMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.45 });
+  const spokeA = new THREE.Mesh(new THREE.BoxGeometry(width + 0.02, radius * 1.55, 0.05), spokeMat);
+  const spokeB = new THREE.Mesh(new THREE.BoxGeometry(width + 0.02, 0.05, radius * 1.55), spokeMat);
+  wheel.add(tire, hub, spokeA, spokeB);
+  wheel.position.set(x, y, z);
+  wheel.userData.spinner = wheel;
+  group.add(wheel);
+  return wheel;
+}
+
+function addSepSepStrut(group, from, to, material) {
+  const start = new THREE.Vector3(...from);
+  const end = new THREE.Vector3(...to);
+  const direction = new THREE.Vector3().subVectors(end, start);
+  const length = direction.length();
+  const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, length, 8), material);
+  strut.position.copy(start).add(end).multiplyScalar(0.5);
+  strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  group.add(strut);
+  return strut;
+}
+
+function addSmokePuff(smoke, { x, y, z, radius, kind, baseX, baseY, baseZ }) {
+  const puff = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 10, 8),
+    new THREE.MeshStandardMaterial({
+      color: kind === "exhaust" ? 0xcfc8bc : 0xe8e4dc,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 1,
+      depthWrite: false,
+    })
+  );
+  puff.position.set(x, y, z);
+  puff.userData.kind = kind;
+  puff.userData.baseX = baseX ?? x;
+  puff.userData.baseY = baseY ?? y;
+  puff.userData.baseZ = baseZ ?? z;
+  puff.castShadow = false;
+  puff.receiveShadow = false;
+  smoke.add(puff);
+  return puff;
+}
+
+export function createSepSepCar(spec) {
+  const group = new THREE.Group();
+  const bodyPaint = paintMat(spec.color);
+  const accentPaint = paintMat(spec.accent);
+  const cabinPaint = paintMat(0xf7edd4);
+  const brass = new THREE.MeshStandardMaterial({ color: 0xd4a441, metalness: 0.78, roughness: 0.28 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.55 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.86, roughness: 0.24 });
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: 0x7eafd0,
+    transparent: true,
+    opacity: 0.72,
+    roughness: 0.08,
+  });
+
+  const profile = new THREE.Shape();
+  profile.moveTo(2.28, 0.40);
+  profile.lineTo(2.78, 0.52);
+  profile.lineTo(2.18, 0.86);
+  profile.lineTo(1.18, 0.94);
+  profile.lineTo(0.52, 0.96);
+  profile.lineTo(0.38, 1.08);
+  profile.lineTo(-0.62, 1.10);
+  profile.lineTo(-0.78, 0.98);
+  profile.lineTo(-1.72, 0.94);
+  profile.quadraticCurveTo(-2.08, 0.88, -2.14, 0.56);
+  profile.lineTo(-1.92, 0.38);
+  profile.closePath();
+
+  const bodyGeo = new THREE.ExtrudeGeometry(profile, {
+    depth: 1.52,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.045,
+    bevelSegments: 2,
+  });
+  bodyGeo.translate(0, 0, -0.76);
+  const body = new THREE.Mesh(bodyGeo, bodyPaint);
+  body.rotation.y = -Math.PI / 2;
+  group.add(body);
+
+  const cowcatcher = new THREE.Mesh(new THREE.ConeGeometry(0.70, 1.28, 3), accentPaint);
+  cowcatcher.rotation.x = Math.PI / 2;
+  cowcatcher.rotation.z = Math.PI;
+  cowcatcher.scale.set(1.08, 1, 0.38);
+  cowcatcher.position.set(0, 0.50, 2.52);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.58, 0.86), cabinPaint);
+  cabin.position.set(0, 1.32, 0.02);
+  const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.08, 0.94), cabinPaint);
+  cabinRoof.position.set(0, 1.64, 0.00);
+  const windowL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.34), glass);
+  const windowR = windowL.clone();
+  windowL.position.set(-0.64, 1.32, 0.02);
+  windowR.position.set(0.64, 1.32, 0.02);
+  const windowFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.40, 0.40), dark);
+  const windowFrameR = windowFrameL.clone();
+  windowFrameL.position.set(-0.62, 1.32, 0.02);
+  windowFrameR.position.set(0.62, 1.32, 0.02);
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.32, 0.05), glass);
+  windshield.position.set(0, 1.30, 0.46);
+  windshield.rotation.x = -0.22;
+
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.70, 12), brass);
+  stack.position.set(0, 1.28, 1.22);
+  const stackLip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.09, 12), brass);
+  stackLip.position.set(0, 1.64, 1.22);
+  const stackHole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10),
+    new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.8 })
+  );
+  stackHole.position.set(0, 1.69, 1.22);
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.10, 3.70), dark);
+  chassis.position.set(0, 0.32, 0.10);
+  const axleFront = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.78, 8), metal);
+  axleFront.rotation.z = Math.PI / 2;
+  axleFront.position.set(0, 0.34, 1.68);
+  const axleRear = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.28, 8), metal);
+  axleRear.rotation.z = Math.PI / 2;
+  axleRear.position.set(0, 0.64, -1.22);
+
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.78, 10), metal);
+  exhaust.rotation.x = Math.PI / 2;
+  exhaust.position.set(0.42, 0.52, -2.18);
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.12, 0.38, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xff8a2a,
+      emissive: 0xff6a12,
+      emissiveIntensity: 1.8,
+      roughness: 0.4,
+    })
+  );
+  flame.rotation.x = -Math.PI / 2;
+  flame.position.set(0.42, 0.52, -2.66);
+
+  const lightL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.08, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xfff4c8, emissive: 0xfff4c8, emissiveIntensity: 1.5 })
+  );
+  const lightR = lightL.clone();
+  lightL.position.set(-0.30, 0.58, 2.22);
+  lightR.position.set(0.30, 0.58, 2.22);
+  const tailL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.08, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2a2a, emissiveIntensity: 1.6 })
+  );
+  const tailR = tailL.clone();
+  tailL.position.set(-0.46, 0.70, -2.08);
+  tailR.position.set(0.46, 0.70, -2.08);
+
+  const decalMatL = new THREE.MeshBasicMaterial({
+    map: makeSepSepDecal(false),
+    transparent: true,
+    side: THREE.FrontSide,
+  });
+  const decalMatR = new THREE.MeshBasicMaterial({
+    map: makeSepSepDecal(false),
+    transparent: true,
+    side: THREE.FrontSide,
+  });
+  const decalL = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 0.96), decalMatL);
+  const decalR = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 0.96), decalMatR);
+  decalL.position.set(-0.86, 0.90, 0.02);
+  decalR.position.set(0.86, 0.90, 0.02);
+
+  const boltShape = new THREE.Shape();
+  boltShape.moveTo(0.00, 0.16);
+  boltShape.lineTo(0.18, 0.16);
+  boltShape.lineTo(0.10, 0.06);
+  boltShape.lineTo(0.26, 0.06);
+  boltShape.lineTo(0.02, -0.18);
+  boltShape.lineTo(0.12, -0.02);
+  boltShape.lineTo(-0.04, -0.02);
+  boltShape.closePath();
+  const boltGeo = new THREE.ExtrudeGeometry(boltShape, { depth: 0.03, bevelEnabled: false });
+  const boltMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+  const boltL = new THREE.Mesh(boltGeo, boltMat);
+  const boltR = new THREE.Mesh(boltGeo, boltMat);
+  boltL.position.set(-0.88, 0.72, 0.18);
+  boltR.position.set(0.88, 0.72, 0.18);
+  boltL.rotation.y = -Math.PI / 2;
+  boltR.rotation.y = Math.PI / 2;
+  boltR.scale.x = -1;
+  decalL.rotation.y = -Math.PI / 2;
+  decalR.rotation.y = Math.PI / 2;
+
+  const barMat = new THREE.MeshStandardMaterial({ color: 0x4a453c, metalness: 0.55, roughness: 0.35 });
+  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), barMat);
+  const railR = railL.clone();
+  const railTopL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.05), barMat);
+  const railTopR = railTopL.clone();
+  railL.position.set(-0.34, 0.46, -2.95);
+  railR.position.set(0.34, 0.46, -2.95);
+  railTopL.position.set(-0.34, 0.72, -2.95);
+  railTopR.position.set(0.34, 0.72, -2.95);
+  const wheelie = new THREE.Group();
+  wheelie.add(railL, railR, railTopL, railTopR);
+  for (let i = 0; i < 7; i += 1) {
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.045, 0.045), barMat);
+    rung.position.set(0, 0.59, -2.10 - i * 0.26);
+    wheelie.add(rung);
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.04), barMat);
+    const postR = postL.clone();
+    postL.position.set(-0.34, 0.59, -2.10 - i * 0.26);
+    postR.position.set(0.34, 0.59, -2.10 - i * 0.26);
+    wheelie.add(postL, postR);
+  }
+
+  group.add(
+    cowcatcher, cabin, cabinRoof, windowFrameL, windowFrameR, windowL, windowR, windshield,
+    stack, stackLip, stackHole, chassis, axleFront, axleRear,
+    exhaust, flame, lightL, lightR, tailL, tailR, decalL, decalR, boltL, boltR, wheelie
+  );
+
+  addSepSepStrut(group, [-0.40, 0.70, 1.52], [-0.82, 0.36, 1.68], metal);
+  addSepSepStrut(group, [0.40, 0.70, 1.52], [0.82, 0.36, 1.68], metal);
+  addSepSepStrut(group, [-0.36, 0.62, 1.86], [-0.82, 0.36, 1.68], metal);
+  addSepSepStrut(group, [0.36, 0.62, 1.86], [0.82, 0.36, 1.68], metal);
+  addSepSepStrut(group, [-0.46, 0.86, -0.92], [-1.04, 0.66, -1.22], metal);
+  addSepSepStrut(group, [0.46, 0.86, -0.92], [1.04, 0.66, -1.22], metal);
+  addSepSepStrut(group, [-0.44, 0.78, -1.48], [-1.04, 0.66, -1.22], metal);
+  addSepSepStrut(group, [0.44, 0.78, -1.48], [1.04, 0.66, -1.22], metal);
+
+  const wheels = [
+    addSepSepWheel(group, -0.86, 0.34, 1.68, 0.34, 0.22),
+    addSepSepWheel(group, 0.86, 0.34, 1.68, 0.34, 0.22),
+    addSepSepWheel(group, -1.08, 0.64, -1.22, 0.64, 0.40),
+    addSepSepWheel(group, 1.08, 0.64, -1.22, 0.64, 0.40),
+    addSepSepWheel(group, 0, 0.18, -4.02, 0.17, 0.12),
+  ];
+
+  const smoke = new THREE.Group();
+  for (let i = 0; i < 5; i += 1) {
+    addSmokePuff(smoke, {
+      x: (i % 2 === 0 ? -0.06 : 0.08),
+      y: 1.78 + i * 0.16,
+      z: 1.22 - i * 0.03,
+      radius: 0.13 + i * 0.028,
+      kind: "stack",
+      baseX: 0,
+      baseY: 1.76,
+      baseZ: 1.22,
+    });
+  }
+  for (let i = 0; i < 6; i += 1) {
+    addSmokePuff(smoke, {
+      x: 0.42 + (i % 2 === 0 ? -0.05 : 0.06),
+      y: 0.54 + (i % 3) * 0.05,
+      z: -2.76 - i * 0.12,
+      radius: 0.11 + (i % 3) * 0.03,
+      kind: "exhaust",
+      baseX: 0.42,
+      baseY: 0.54,
+      baseZ: -2.72,
+    });
+  }
+  group.add(smoke);
+
+  group.traverse((child) => {
+    if (child.isMesh && child.material && !child.material.transparent) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  group.userData.wheels = wheels;
+  group.userData.parts = [stack, cabin, cowcatcher, exhaust, wheelie, windshield, boltL, boltR];
+  group.userData.smoke = smoke;
+  group.userData.flame = flame;
+  group.userData.size = { w: 2.45, l: 6.0 };
   return group;
 }
 
 export function createPlayerCar(spec) {
   if (spec.model === "boaz") return createBoazCar(spec);
   if (spec.model === "sepp") return createSeppMotor(spec);
+  if (spec.model === "sepsep") return createSepSepCar(spec);
   return instantiate(spec.model, spec.color, spec.accent);
 }
 
