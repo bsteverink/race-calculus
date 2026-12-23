@@ -17,6 +17,13 @@ function isAndroidTablet() {
 export function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   const swUrl = `${import.meta.env.BASE_URL}sw.js`;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
   window.addEventListener("load", () => {
     navigator.serviceWorker.register(swUrl).catch(() => {});
   });

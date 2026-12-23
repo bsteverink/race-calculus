@@ -78,8 +78,8 @@ export const CARS = [
     id: "sepsep",
     name: "SEPP SEPP auto",
     order: 7,
-    blurb: "Stoomdragster · altijd beschikbaar",
-    color: 0xf0e2c0,
+    blurb: "Dragster · blauw glanzend",
+    color: 0x1a6dff,
     accent: 0xd4541a,
     maxSpeed: 352,
     accel: 54,
@@ -209,6 +209,15 @@ function paintMat(color) {
     roughness: 0.28,
     clearcoat: 0.85,
     clearcoatRoughness: 0.12,
+  });
+}
+
+function shinePaintMat(color) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    metalness: 0.18,
+    roughness: 0.32,
+    envMapIntensity: 0.22,
   });
 }
 
@@ -536,17 +545,12 @@ export function createSeppMotor(spec) {
   return group;
 }
 
-function makeSepSepDecal(mirrored = false) {
+function makeSepSepDecal() {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 512, 256);
-  if (mirrored) {
-    ctx.translate(512, 0);
-    ctx.scale(-1, 1);
-  }
-
   ctx.beginPath();
   ctx.moveTo(28, 142);
   ctx.lineTo(132, 142);
@@ -563,9 +567,13 @@ function makeSepSepDecal(mirrored = false) {
   ctx.lineWidth = 12;
   ctx.stroke();
 
-  ctx.fillStyle = "#1a1008";
   ctx.font = 'italic 700 120px "Oswald", "Source Sans 3", sans-serif';
   ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#0b1a33";
+  ctx.lineWidth = 14;
+  ctx.strokeText("Sepp", 214, 92);
+  ctx.fillStyle = "#ffffff";
   ctx.fillText("Sepp", 214, 92);
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -597,12 +605,12 @@ function addSepSepWheel(group, x, y, z, radius, width) {
   return wheel;
 }
 
-function addSepSepStrut(group, from, to, material) {
+function addSepSepStrut(group, from, to, material, radius = 0.04) {
   const start = new THREE.Vector3(...from);
   const end = new THREE.Vector3(...to);
   const direction = new THREE.Vector3().subVectors(end, start);
   const length = direction.length();
-  const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, length, 8), material);
+  const strut = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, length, 8), material);
   strut.position.copy(start).add(end).multiplyScalar(0.5);
   strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   group.add(strut);
@@ -633,10 +641,9 @@ function addSmokePuff(smoke, { x, y, z, radius, kind, baseX, baseY, baseZ }) {
 
 export function createSepSepCar(spec) {
   const group = new THREE.Group();
-  const bodyPaint = paintMat(spec.color);
-  const accentPaint = paintMat(spec.accent);
-  const cabinPaint = paintMat(0xf7edd4);
-  const brass = new THREE.MeshStandardMaterial({ color: 0xd4a441, metalness: 0.78, roughness: 0.28 });
+  const bodyPaint = shinePaintMat(spec.color);
+  const accentPaint = shinePaintMat(spec.accent);
+  const cabinPaint = shinePaintMat(spec.color);
   const dark = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.55 });
   const metal = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.86, roughness: 0.24 });
   const glass = new THREE.MeshPhysicalMaterial({
@@ -694,15 +701,43 @@ export function createSepSepCar(spec) {
   windshield.position.set(0, 1.30, 0.46);
   windshield.rotation.x = -0.22;
 
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.70, 12), brass);
-  stack.position.set(0, 1.28, 1.22);
-  const stackLip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.09, 12), brass);
-  stackLip.position.set(0, 1.64, 1.22);
-  const stackHole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.8 })
-  );
-  stackHole.position.set(0, 1.69, 1.22);
+  const zoomieMat = new THREE.MeshStandardMaterial({ color: 0xd5dde6, metalness: 0.92, roughness: 0.18 });
+  const zoomieHoleMat = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.75 });
+  const hoodPlate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.04, 0.62), dark);
+  hoodPlate.position.set(0, 0.97, 1.18);
+  const zoomies = new THREE.Group();
+  const zoomieTips = [];
+  for (const x of [-0.22, 0, 0.22]) {
+    for (const z of [1.04, 1.32]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.42, 10), zoomieMat);
+      pipe.position.set(x, 1.18, z);
+      pipe.rotation.z = x * 0.55;
+      pipe.rotation.x = z > 1.2 ? -0.18 : 0.12;
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.058, 0.05, 10), zoomieMat);
+      lip.position.set(x * 1.12, 1.38, z + (z > 1.2 ? -0.04 : 0.03));
+      lip.rotation.z = pipe.rotation.z;
+      lip.rotation.x = pipe.rotation.x;
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 8), zoomieHoleMat);
+      hole.position.set(lip.position.x, 1.41, lip.position.z);
+      hole.rotation.z = pipe.rotation.z;
+      hole.rotation.x = pipe.rotation.x;
+      zoomies.add(pipe, lip, hole);
+      zoomieTips.push(lip.position.clone());
+    }
+  }
+  const flameMat = new THREE.MeshStandardMaterial({
+    color: 0xff8a2a,
+    emissive: 0xff6a12,
+    emissiveIntensity: 1.8,
+    roughness: 0.4,
+  });
+  const flames = new THREE.Group();
+  zoomieTips.forEach((tip, index) => {
+    if (index % 2 === 1) return;
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 7), flameMat);
+    flame.position.set(tip.x, tip.y + 0.14, tip.z);
+    flames.add(flame);
+  });
 
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.10, 3.70), dark);
   chassis.position.set(0, 0.32, 0.10);
@@ -712,21 +747,6 @@ export function createSepSepCar(spec) {
   const axleRear = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.28, 8), metal);
   axleRear.rotation.z = Math.PI / 2;
   axleRear.position.set(0, 0.64, -1.22);
-
-  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.78, 10), metal);
-  exhaust.rotation.x = Math.PI / 2;
-  exhaust.position.set(0.42, 0.52, -2.18);
-  const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.12, 0.38, 8),
-    new THREE.MeshStandardMaterial({
-      color: 0xff8a2a,
-      emissive: 0xff6a12,
-      emissiveIntensity: 1.8,
-      roughness: 0.4,
-    })
-  );
-  flame.rotation.x = -Math.PI / 2;
-  flame.position.set(0.42, 0.52, -2.66);
 
   const lightL = new THREE.Mesh(
     new THREE.BoxGeometry(0.16, 0.08, 0.06),
@@ -744,12 +764,12 @@ export function createSepSepCar(spec) {
   tailR.position.set(0.46, 0.70, -2.08);
 
   const decalMatL = new THREE.MeshBasicMaterial({
-    map: makeSepSepDecal(false),
+    map: makeSepSepDecal(),
     transparent: true,
     side: THREE.FrontSide,
   });
   const decalMatR = new THREE.MeshBasicMaterial({
-    map: makeSepSepDecal(false),
+    map: makeSepSepDecal(),
     transparent: true,
     side: THREE.FrontSide,
   });
@@ -779,32 +799,24 @@ export function createSepSepCar(spec) {
   decalL.rotation.y = -Math.PI / 2;
   decalR.rotation.y = Math.PI / 2;
 
-  const barMat = new THREE.MeshStandardMaterial({ color: 0x4a453c, metalness: 0.55, roughness: 0.35 });
-  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), barMat);
-  const railR = railL.clone();
-  const railTopL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.05), barMat);
-  const railTopR = railTopL.clone();
-  railL.position.set(-0.34, 0.46, -2.95);
-  railR.position.set(0.34, 0.46, -2.95);
-  railTopL.position.set(-0.34, 0.72, -2.95);
-  railTopR.position.set(0.34, 0.72, -2.95);
+  const barMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.88, roughness: 0.22 });
   const wheelie = new THREE.Group();
-  wheelie.add(railL, railR, railTopL, railTopR);
-  for (let i = 0; i < 7; i += 1) {
-    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.045, 0.045), barMat);
-    rung.position.set(0, 0.59, -2.10 - i * 0.26);
-    wheelie.add(rung);
-    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.04), barMat);
-    const postR = postL.clone();
-    postL.position.set(-0.34, 0.59, -2.10 - i * 0.26);
-    postR.position.set(0.34, 0.59, -2.10 - i * 0.26);
-    wheelie.add(postL, postR);
-  }
+  addSepSepStrut(wheelie, [-0.28, 0.50, -1.92], [-0.34, 0.30, -3.92], barMat, 0.038);
+  addSepSepStrut(wheelie, [0.28, 0.50, -1.92], [0.34, 0.30, -3.92], barMat, 0.038);
+  addSepSepStrut(wheelie, [-0.18, 0.78, -1.78], [-0.34, 0.30, -3.92], barMat, 0.028);
+  addSepSepStrut(wheelie, [0.18, 0.78, -1.78], [0.34, 0.30, -3.92], barMat, 0.028);
+  addSepSepStrut(wheelie, [-0.34, 0.30, -3.92], [0.34, 0.30, -3.92], barMat, 0.03);
+  addSepSepStrut(wheelie, [-0.30, 0.42, -2.55], [0.30, 0.42, -2.55], barMat, 0.024);
+  const mountL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.16), barMat);
+  const mountR = mountL.clone();
+  mountL.position.set(-0.28, 0.50, -1.92);
+  mountR.position.set(0.28, 0.50, -1.92);
+  wheelie.add(mountL, mountR);
 
   group.add(
     cowcatcher, cabin, cabinRoof, windowFrameL, windowFrameR, windowL, windowR, windshield,
-    stack, stackLip, stackHole, chassis, axleFront, axleRear,
-    exhaust, flame, lightL, lightR, tailL, tailR, decalL, decalR, boltL, boltR, wheelie
+    hoodPlate, zoomies, flames, chassis, axleFront, axleRear,
+    lightL, lightR, tailL, tailR, decalL, decalR, boltL, boltR, wheelie
   );
 
   addSepSepStrut(group, [-0.40, 0.70, 1.52], [-0.82, 0.36, 1.68], metal);
@@ -821,32 +833,22 @@ export function createSepSepCar(spec) {
     addSepSepWheel(group, 0.86, 0.34, 1.68, 0.34, 0.22),
     addSepSepWheel(group, -1.08, 0.64, -1.22, 0.64, 0.40),
     addSepSepWheel(group, 1.08, 0.64, -1.22, 0.64, 0.40),
-    addSepSepWheel(group, 0, 0.18, -4.02, 0.17, 0.12),
+    addSepSepWheel(wheelie, -0.34, 0.16, -4.02, 0.16, 0.10),
+    addSepSepWheel(wheelie, 0.34, 0.16, -4.02, 0.16, 0.10),
   ];
 
   const smoke = new THREE.Group();
-  for (let i = 0; i < 5; i += 1) {
-    addSmokePuff(smoke, {
-      x: (i % 2 === 0 ? -0.06 : 0.08),
-      y: 1.78 + i * 0.16,
-      z: 1.22 - i * 0.03,
-      radius: 0.13 + i * 0.028,
-      kind: "stack",
-      baseX: 0,
-      baseY: 1.76,
-      baseZ: 1.22,
-    });
-  }
   for (let i = 0; i < 6; i += 1) {
+    const tip = zoomieTips[i];
     addSmokePuff(smoke, {
-      x: 0.42 + (i % 2 === 0 ? -0.05 : 0.06),
-      y: 0.54 + (i % 3) * 0.05,
-      z: -2.76 - i * 0.12,
-      radius: 0.11 + (i % 3) * 0.03,
-      kind: "exhaust",
-      baseX: 0.42,
-      baseY: 0.54,
-      baseZ: -2.72,
+      x: tip.x,
+      y: tip.y + 0.10 + (i % 3) * 0.08,
+      z: tip.z,
+      radius: 0.08 + (i % 3) * 0.02,
+      kind: "stack",
+      baseX: tip.x,
+      baseY: tip.y + 0.08,
+      baseZ: tip.z,
     });
   }
   group.add(smoke);
@@ -858,9 +860,10 @@ export function createSepSepCar(spec) {
     }
   });
   group.userData.wheels = wheels;
-  group.userData.parts = [stack, cabin, cowcatcher, exhaust, wheelie, windshield, boltL, boltR];
+  group.userData.parts = [zoomies, cabin, cowcatcher, wheelie, windshield, boltL, boltR];
   group.userData.smoke = smoke;
-  group.userData.flame = flame;
+  group.userData.flame = flames.children[0];
+  group.userData.flames = flames;
   group.userData.size = { w: 2.45, l: 6.0 };
   return group;
 }

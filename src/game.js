@@ -603,10 +603,11 @@ export async function startGame() {
         if (puff.position.z < -3.4) puff.position.z = -2.1;
       }
     });
-    if (playerMesh.userData.flame) {
-      playerMesh.userData.flame.material.emissiveIntensity = 1.4 + Math.abs(Math.sin(t * 11)) * 1.1;
-      playerMesh.userData.flame.scale.setScalar(0.92 + Math.abs(Math.sin(t * 13)) * 0.18);
-    }
+    const flames = playerMesh.userData.flames?.children || (playerMesh.userData.flame ? [playerMesh.userData.flame] : []);
+    flames.forEach((flame, index) => {
+      flame.material.emissiveIntensity = 1.4 + Math.abs(Math.sin(t * 11 + index)) * 1.1;
+      flame.scale.setScalar(0.92 + Math.abs(Math.sin(t * 13 + index)) * 0.18);
+    });
   }
 
   function tick() {
