@@ -1,4 +1,4 @@
-const CACHE = "rekenrace-v1";
+const CACHE = "rekenrace-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, writeFileSync } from "node:fs";
 import { build } from "vite";
 
 await build({
@@ -10,6 +10,7 @@ await build({
 });
 
 writeFileSync("pages-dist/.nojekyll", "");
+if (existsSync("CNAME")) copyFileSync("CNAME", "pages-dist/CNAME");
 writeFileSync(
   "pages-dist/README.md",
   `# RekenRace GitHub Pages package
